@@ -816,7 +816,7 @@ export class GullyRunnerEngine {
             // ignore
           }
           memeAudio.playCheckpoint();
-          memeAudio.speakMeme("start", cp.memeLine);
+          memeAudio.speakMeme("newBest", cp.memeLine);
           this.score += 150 * this.getMultiplier();
           this.spawnBurst(this.playerX, this.playerY + 2.4, 0, cp.color, 20);
           this.showToast(`${cp.code}: ${cp.label}`, cp.memeLine, cp.color, "+150");

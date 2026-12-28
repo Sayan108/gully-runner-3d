@@ -1,27 +1,41 @@
-// Indian Meme Sound & Street Audio Engine
-// Procedural Web Audio API SFX (musical truck horn, rickshaw bell, dhol groove,
-// police whistle, daily-soap Dhoom Tanana crash sting, Diwali rocket) + Hinglish meme voice lines!
+// Indian Meme Audio Engine — Real Original Meme MP3 Clips + Crisp Gameplay Web Audio SFX!
 
-export const MEME_LINES = {
-  start: ["Chalo bhai! Traffic mein bhaag!", "Arre jaldi nikal!", "Horn OK Please!"],
-  stumble: ["Oye! Side de!", "Bhai dekh ke!", "Arre yaar bach gaya!"],
-  save: ["Bach gaya guru!", "Kya baat hai!", "Jalwa hai humara!"],
-  magnet: ["Paisa hi paisa hoga!", "Sare rupay idhar lao!"],
-  jetpack: ["Rocket pe nikal!", "System phaadh denge!"],
-  sneakers: ["Upar ja re baba!", "Flying chappal boost!"],
-  multiplier: ["Ek cutting chai aur!", "Double masala boost!"],
-  hoverboard: ["Chetak mode on!", "Aaj toh surf karenge!"],
-  horn: ["HORN OK PLEASE!", "Paa-Paa-Paan! Side do!", "Aage badho bhaiya!"],
-  gameover: [
-    "Khatam! Tata! Bye-bye!",
-    "Challan kat gaya bhai!",
-    "Moye moye!",
-    "Gaya bhai, ghar ja!",
+export const MEME_CLIPS = {
+  start: [{ file: "./sounds/chalo.mp3", label: "Chalo!" }],
+  horn: [
+    { file: "./sounds/horn.mp3", label: "HORN OK PLEASE!" },
+    { file: "./sounds/jaldi_hato.mp3", label: "Jaldi waha se hato!" },
   ],
-  newBest: ["Sharma ji ke bete se aage!", "Legend hai tu bhai!"],
+  stumble: [
+    { file: "./sounds/abe_sale.mp3", label: "Abe saale!" },
+    { file: "./sounds/aayein.mp3", label: "Aayein?!" },
+    { file: "./sounds/jaldi_hato.mp3", label: "Jaldi waha se hato!" },
+    { file: "./sounds/ruko_jara.mp3", label: "Ruko jara sabar karo!" },
+  ],
+  save: [
+    { file: "./sounds/kya_baat.mp3", label: "Kya baat hai sir!" },
+    { file: "./sounds/waah_scene.mp3", label: "Waah kya scene hai!" },
+  ],
+  magnet: [{ file: "./sounds/paisa.mp3", label: "Paisa hi paisa hoga!" }],
+  jetpack: [{ file: "./sounds/system.mp3", label: "Systumm faad denge!" }],
+  sneakers: [{ file: "./sounds/waah_scene.mp3", label: "Waah kya scene hai!" }],
+  multiplier: [{ file: "./sounds/abhi_maza.mp3", label: "Abhi maza ayega na bhidu!" }],
+  hoverboard: [
+    { file: "./sounds/abhi_maza.mp3", label: "Abhi maza ayega na bhidu!" },
+    { file: "./sounds/ruko_jara.mp3", label: "Ruko jara sabar karo!" },
+  ],
+  gameover: [
+    { file: "./sounds/khatam_tata.mp3", label: "Khatam! Tata! Bye-bye! Gaya!" },
+    { file: "./sounds/moye_moye.mp3", label: "Moye moye!" },
+    { file: "./sounds/dhoom_tana.mp3", label: "Dhoom tana na na!" },
+  ],
+  newBest: [
+    { file: "./sounds/waah_scene.mp3", label: "Waah kya scene hai!" },
+    { file: "./sounds/kya_baat.mp3", label: "Kya baat hai sir!" },
+  ],
 } as const;
 
-export type MemeCategory = keyof typeof MEME_LINES;
+export type MemeCategory = keyof typeof MEME_CLIPS;
 
 function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -35,7 +49,9 @@ class IndianMemeAudioEngine {
   private lastCoinTime = 0;
   private grooveTimer: number | null = null;
   private grooveStep = 0;
-  private preferredVoice: SpeechSynthesisVoice | null = null;
+  private audioCache = new Map<string, HTMLAudioElement>();
+  private currentMeme: HTMLAudioElement | null = null;
+  private hornToggle = 0;
 
   constructor() {
     try {
@@ -45,18 +61,25 @@ class IndianMemeAudioEngine {
       this.muted = false;
       this.voiceEnabled = true;
     }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      const loadVoices = () => {
-        const voices = window.speechSynthesis.getVoices();
-        this.preferredVoice =
-          voices.find((v) => v.lang.startsWith("hi")) ||
-          voices.find((v) => v.lang === "en-IN") ||
-          voices.find((v) => v.lang.startsWith("en")) ||
-          null;
-      };
-      loadVoices();
-      window.speechSynthesis.onvoiceschanged = loadVoices;
+  }
+
+  private getAudio(file: string): HTMLAudioElement | null {
+    if (typeof Audio === "undefined") return null;
+    let el = this.audioCache.get(file);
+    if (!el) {
+      el = new Audio(file);
+      el.preload = "auto";
+      this.audioCache.set(file, el);
     }
+    return el;
+  }
+
+  public preloadAll(): void {
+    const files = new Set<string>();
+    (Object.values(MEME_CLIPS) as readonly (readonly { file: string; label: string }[])[]).forEach((list) => {
+      list.forEach((item) => files.add(item.file));
+    });
+    files.forEach((f) => this.getAudio(f));
   }
 
   public isMuted(): boolean {
@@ -76,7 +99,7 @@ class IndianMemeAudioEngine {
     }
     if (this.muted) {
       this.stopGroove();
-      this.stopSpeech();
+      this.stopMeme();
     }
     return this.muted;
   }
@@ -88,7 +111,7 @@ class IndianMemeAudioEngine {
     } catch {
       // ignore
     }
-    if (!this.voiceEnabled) this.stopSpeech();
+    if (!this.voiceEnabled) this.stopMeme();
     return this.voiceEnabled;
   }
 
@@ -104,6 +127,7 @@ class IndianMemeAudioEngine {
     if (this.ctx.state === "suspended") {
       this.ctx.resume().catch(() => {});
     }
+    this.preloadAll();
   }
 
   private ready(): AudioContext | null {
@@ -111,36 +135,69 @@ class IndianMemeAudioEngine {
     return this.ctx;
   }
 
-  private stopSpeech(): void {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+  public stopMeme(): void {
+    if (this.currentMeme) {
+      try {
+        this.currentMeme.pause();
+        this.currentMeme.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      this.currentMeme = null;
+    }
+  }
+
+  private playClip(file: string, volume = 0.88): void {
+    if (this.muted || !this.voiceEnabled) return;
+    const el = this.getAudio(file);
+    if (!el) return;
+    try {
+      // Stop previous meme clip cleanly so voices never overlap muddily
+      this.stopMeme();
+      el.currentTime = 0;
+      el.volume = volume;
+      this.currentMeme = el;
+      const p = el.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {});
+      }
+    } catch {
+      // ignore playback restriction errors
     }
   }
 
   public speakMeme(category: MemeCategory, customText?: string): string {
-    const line = customText ?? pick(MEME_LINES[category]);
-    if (this.muted || !this.voiceEnabled) return line;
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return line;
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(line);
-      if (this.preferredVoice) {
-        utter.voice = this.preferredVoice;
-        utter.lang = this.preferredVoice.lang;
-      } else {
-        utter.lang = "en-IN";
-      }
-      utter.rate = category === "gameover" ? 0.96 : 1.12;
-      utter.pitch = category === "gameover" ? 0.9 : 1.16;
-      utter.volume = 0.85;
-      window.speechSynthesis.speak(utter);
-    } catch {
-      // ignore speech errors
-    }
-    return line;
+    const list: readonly { readonly file: string; readonly label: string }[] = MEME_CLIPS[category];
+    const entry = pick(list);
+    this.playClip(entry.file, category === "gameover" ? 0.95 : 0.85);
+    return customText ?? entry.label;
   }
 
-  // Classic ascending ₹ coin bell ding
+  // Real Indian Bus/Truck Horn MP3 (alternates with Jaldi Waha Se Hato!)
+  public playIndianHorn(): string {
+    const useHorn = this.hornToggle % 3 !== 2;
+    this.hornToggle += 1;
+    const entry = useHorn ? MEME_CLIPS.horn[0] : MEME_CLIPS.horn[1];
+    if (!this.muted) {
+      const el = this.getAudio(entry.file);
+      if (el) {
+        try {
+          el.currentTime = 0;
+          el.volume = 0.9;
+          if (!useHorn) {
+            this.stopMeme();
+            this.currentMeme = el;
+          }
+          el.play().catch(() => {});
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return entry.label;
+  }
+
+  // Instant ascending ₹ coin bell ding (Web Audio API for zero-latency streaks)
   public playRupee(): void {
     const ctx = this.ready();
     if (!ctx) return;
@@ -152,7 +209,6 @@ class IndianMemeAudioEngine {
     }
     this.lastCoinTime = now;
 
-    // Slight Indian pentatonic feel
     const scale = [1, 1.125, 1.25, 1.5, 1.667, 2, 2.25, 2.5, 3];
     const baseFreq = 680 * scale[this.coinStreak % scale.length];
 
@@ -161,15 +217,13 @@ class IndianMemeAudioEngine {
     osc.type = "triangle";
     osc.frequency.setValueAtTime(baseFreq, now);
     osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + 0.08);
-
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-
+    gain.gain.linearRampToValueAtTime(0.095, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.2);
+    osc.stop(now + 0.19);
   }
 
   // Rickshaw / Cycle Tring-Tring on lane dodge
@@ -183,55 +237,13 @@ class IndianMemeAudioEngine {
       osc.type = "sine";
       osc.frequency.setValueAtTime(2200 + offset * 4000, now + offset);
       gain.gain.setValueAtTime(0.001, now + offset);
-      gain.gain.linearRampToValueAtTime(0.045, now + offset + 0.008);
+      gain.gain.linearRampToValueAtTime(0.04, now + offset + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.08);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now + offset);
       osc.stop(now + offset + 0.09);
     }
-  }
-
-  // Iconic Indian Highway Musical Truck Horn ("Paa-Paa-Paan!")
-  public playIndianHorn(): string {
-    const ctx = this.ready();
-    if (ctx) {
-      const now = ctx.currentTime;
-      const melody = [
-        { f: 440, t: 0, d: 0.11 },
-        { f: 440, t: 0.13, d: 0.11 },
-        { f: 523.25, t: 0.26, d: 0.14 },
-        { f: 440, t: 0.42, d: 0.22 },
-      ];
-      for (const note of melody) {
-        const osc1 = ctx.createOscillator();
-        const osc2 = ctx.createOscillator();
-        const filter = ctx.createBiquadFilter();
-        const gain = ctx.createGain();
-        osc1.type = "sawtooth";
-        osc2.type = "sawtooth";
-        osc1.frequency.setValueAtTime(note.f, now + note.t);
-        osc2.frequency.setValueAtTime(note.f * 1.25, now + note.t); // major third dual horn!
-        filter.type = "bandpass";
-        filter.frequency.setValueAtTime(1100, now + note.t);
-        filter.Q.setValueAtTime(1.6, now + note.t);
-
-        gain.gain.setValueAtTime(0.001, now + note.t);
-        gain.gain.linearRampToValueAtTime(0.09, now + note.t + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + note.t + note.d);
-
-        osc1.connect(filter);
-        osc2.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc1.start(now + note.t);
-        osc2.start(now + note.t);
-        osc1.stop(now + note.t + note.d + 0.02);
-        osc2.stop(now + note.t + note.d + 0.02);
-      }
-    }
-    return this.speakMeme("horn");
   }
 
   public playJump(superJump = false): void {
@@ -244,7 +256,7 @@ class IndianMemeAudioEngine {
     osc.frequency.setValueAtTime(superJump ? 210 : 190, now);
     osc.frequency.exponentialRampToValueAtTime(superJump ? 780 : 540, now + (superJump ? 0.22 : 0.14));
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.015);
+    gain.gain.linearRampToValueAtTime(0.095, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.001, now + (superJump ? 0.26 : 0.16));
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -266,7 +278,7 @@ class IndianMemeAudioEngine {
     osc.frequency.setValueAtTime(180, now);
     osc.frequency.exponentialRampToValueAtTime(80, now + 0.14);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.08, now + 0.01);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     osc.connect(filter);
     filter.connect(gain);
@@ -275,26 +287,24 @@ class IndianMemeAudioEngine {
     osc.stop(now + 0.17);
   }
 
-  // Sitar-like power-up arpeggio
   public playPowerUp(): void {
     const ctx = this.ready();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Raga Bhupali ascending! (Sa Re Ga Pa Dha Sa)
     const notes = [440, 493.88, 554.37, 659.25, 739.99, 880];
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "triangle";
-      const t = now + i * 0.045;
+      const t = now + i * 0.04;
       osc.frequency.setValueAtTime(freq, t);
       gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.095, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      gain.gain.linearRampToValueAtTime(0.065, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t);
-      osc.stop(t + 0.24);
+      osc.stop(t + 0.2);
     });
   }
 
@@ -302,25 +312,24 @@ class IndianMemeAudioEngine {
     const ctx = this.ready();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Classic scooter kick-rev!
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
     osc.type = "sawtooth";
     filter.type = "bandpass";
     filter.frequency.setValueAtTime(320, now);
-    filter.frequency.exponentialRampToValueAtTime(1400, now + 0.25);
+    filter.frequency.exponentialRampToValueAtTime(1400, now + 0.22);
     osc.frequency.setValueAtTime(95, now);
-    osc.frequency.exponentialRampToValueAtTime(240, now + 0.2);
-    osc.frequency.exponentialRampToValueAtTime(160, now + 0.35);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.18);
+    osc.frequency.exponentialRampToValueAtTime(160, now + 0.32);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    gain.gain.linearRampToValueAtTime(0.085, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.4);
+    osc.stop(now + 0.36);
   }
 
   public playShieldBreak(): void {
@@ -332,18 +341,17 @@ class IndianMemeAudioEngine {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "square";
-      const t = now + idx * 0.04;
+      const t = now + idx * 0.035;
       osc.frequency.setValueAtTime(f, t);
-      gain.gain.setValueAtTime(0.055, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      gain.gain.setValueAtTime(0.045, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t);
-      osc.stop(t + 0.18);
+      osc.stop(t + 0.16);
     });
   }
 
-  // Police whistle + stumble thud
   public playStumble(): void {
     const ctx = this.ready();
     if (!ctx) return;
@@ -351,113 +359,71 @@ class IndianMemeAudioEngine {
     const thud = ctx.createOscillator();
     const tGain = ctx.createGain();
     thud.type = "sawtooth";
-    thud.frequency.setValueAtTime(160, now);
-    thud.frequency.exponentialRampToValueAtTime(52, now + 0.18);
-    tGain.gain.setValueAtTime(0.15, now);
-    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    thud.frequency.setValueAtTime(150, now);
+    thud.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+    tGain.gain.setValueAtTime(0.11, now);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     thud.connect(tGain);
     tGain.connect(ctx.destination);
     thud.start(now);
-    thud.stop(now + 0.22);
+    thud.stop(now + 0.2);
 
-    // Quick hawaldar whistle trill
     const w = ctx.createOscillator();
     const wGain = ctx.createGain();
     w.type = "sine";
     w.frequency.setValueAtTime(2400, now + 0.04);
     w.frequency.setValueAtTime(2150, now + 0.09);
-    w.frequency.setValueAtTime(2450, now + 0.14);
-    wGain.gain.setValueAtTime(0.05, now + 0.04);
-    wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    wGain.gain.setValueAtTime(0.04, now + 0.04);
+    wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
     w.connect(wGain);
     wGain.connect(ctx.destination);
     w.start(now + 0.04);
-    w.stop(now + 0.3);
+    w.stop(now + 0.24);
   }
 
-  // Iconic Dramatic Indian TV Serial "Dhoom-Ta-Na-Na!" 3-hit crash sting + whistle!
+  // Crash plays crisp impact thud + real original meme MP3 clip (Khatam Tata / Moye Moye / Dhoom Tana!)
   public playMemeCrash(): void {
     const ctx = this.ready();
     if (!ctx) return;
     const now = ctx.currentTime;
-
-    // Dramatic serial shock hits (dhoom - taa - naa!)
-    const hits = [
-      { f: 220, t: 0, d: 0.22 },
-      { f: 207.65, t: 0.18, d: 0.22 },
-      { f: 164.81, t: 0.36, d: 0.48 },
-    ];
-    for (const h of hits) {
-      const osc = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sawtooth";
-      osc2.type = "triangle";
-      osc.frequency.setValueAtTime(h.f, now + h.t);
-      osc2.frequency.setValueAtTime(h.f * 0.5, now + h.t);
-      const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(1400, now + h.t);
-      filter.frequency.exponentialRampToValueAtTime(280, now + h.t + h.d);
-
-      gain.gain.setValueAtTime(0.001, now + h.t);
-      gain.gain.linearRampToValueAtTime(0.14, now + h.t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + h.t + h.d);
-
-      osc.connect(filter);
-      osc2.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + h.t);
-      osc2.start(now + h.t);
-      osc.stop(now + h.t + h.d + 0.03);
-      osc2.stop(now + h.t + h.d + 0.03);
-    }
-
-    // Traffic police whistle
-    const whistle = ctx.createOscillator();
-    const wGain = ctx.createGain();
-    whistle.type = "sine";
-    whistle.frequency.setValueAtTime(2300, now + 0.06);
-    whistle.frequency.setValueAtTime(1950, now + 0.14);
-    whistle.frequency.setValueAtTime(2350, now + 0.22);
-    wGain.gain.setValueAtTime(0.06, now + 0.06);
-    wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-    whistle.connect(wGain);
-    wGain.connect(ctx.destination);
-    whistle.start(now + 0.06);
-    whistle.stop(now + 0.44);
+    const thud = ctx.createOscillator();
+    const g = ctx.createGain();
+    thud.type = "sawtooth";
+    thud.frequency.setValueAtTime(140, now);
+    thud.frequency.exponentialRampToValueAtTime(36, now + 0.28);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    thud.connect(g);
+    g.connect(ctx.destination);
+    thud.start(now);
+    thud.stop(now + 0.32);
   }
 
   public playCheckpoint(): void {
     const ctx = this.ready();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const notes = [440, 554.37, 659.25, 880, 1108.73];
-    notes.forEach((f, i) => {
+    [440, 554.37, 659.25, 880].forEach((f, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = i % 2 === 0 ? "triangle" : "sine";
-      const t = now + i * 0.05;
+      const t = now + i * 0.045;
       osc.frequency.setValueAtTime(f, t);
       gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.08, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+      gain.gain.linearRampToValueAtTime(0.06, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t);
-      osc.stop(t + 0.45);
+      osc.stop(t + 0.38);
     });
   }
 
-  // Energetic Dhol-inspired Keherwa rhythm groove (Dha Ge Na Ti Na Ka Dhi Na)
+  // Subtle background Dhol Keherwa groove (kept gentle so meme MP3s punch right through!)
   public startGroove(): void {
     if (this.grooveTimer !== null || this.muted) return;
-    // 8-step Keherwa pattern: low baya ("Dha"/"Dhi") + high daya ("Na"/"Ti")
     const low = [1, 0, 0, 0, 0, 0, 1, 0];
     const mid = [0, 1, 0, 0, 0, 1, 0, 1];
-    const high = [1, 0, 1, 1, 1, 0, 1, 1];
-    const bassNotes = [110, 0, 110, 146.83, 164.81, 0, 130.81, 110];
     this.grooveStep = 0;
     this.grooveTimer = window.setInterval(() => {
       const ctx = this.ready();
@@ -469,65 +435,34 @@ class IndianMemeAudioEngine {
         const dhol = ctx.createOscillator();
         const g = ctx.createGain();
         dhol.type = "sine";
-        dhol.frequency.setValueAtTime(140, now);
-        dhol.frequency.exponentialRampToValueAtTime(64, now + 0.14);
+        dhol.frequency.setValueAtTime(138, now);
+        dhol.frequency.exponentialRampToValueAtTime(62, now + 0.13);
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(0.085, now + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+        g.gain.linearRampToValueAtTime(0.045, now + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
         dhol.connect(g);
         g.connect(ctx.destination);
         dhol.start(now);
-        dhol.stop(now + 0.19);
+        dhol.stop(now + 0.18);
       }
 
       if (mid[step]) {
         const slap = ctx.createOscillator();
         const g = ctx.createGain();
         slap.type = "triangle";
-        slap.frequency.setValueAtTime(280, now);
-        slap.frequency.exponentialRampToValueAtTime(150, now + 0.08);
+        slap.frequency.setValueAtTime(270, now);
+        slap.frequency.exponentialRampToValueAtTime(145, now + 0.07);
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(0.045, now + 0.006);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        g.gain.linearRampToValueAtTime(0.025, now + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
         slap.connect(g);
         g.connect(ctx.destination);
         slap.start(now);
-        slap.stop(now + 0.1);
-      }
-
-      if (high[step]) {
-        const ch = ctx.createOscillator();
-        const g = ctx.createGain();
-        ch.type = "square";
-        ch.frequency.setValueAtTime(3400, now);
-        g.gain.setValueAtTime(0.007, now);
-        g.gain.exponentialRampToValueAtTime(0.0004, now + 0.028);
-        ch.connect(g);
-        g.connect(ctx.destination);
-        ch.start(now);
-        ch.stop(now + 0.032);
-      }
-
-      const bf = bassNotes[step];
-      if (bf) {
-        const bass = ctx.createOscillator();
-        const f = ctx.createBiquadFilter();
-        const g = ctx.createGain();
-        bass.type = "sawtooth";
-        bass.frequency.setValueAtTime(bf, now);
-        f.type = "lowpass";
-        f.frequency.setValueAtTime(320, now);
-        g.gain.setValueAtTime(0.022, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-        bass.connect(f);
-        f.connect(g);
-        g.connect(ctx.destination);
-        bass.start(now);
-        bass.stop(now + 0.14);
+        slap.stop(now + 0.09);
       }
 
       this.grooveStep += 1;
-    }, 158);
+    }, 162);
   }
 
   public stopGroove(): void {

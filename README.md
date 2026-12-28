@@ -15,13 +15,15 @@ An endless 3D runner set on chaotic, sunlit **Indian roads** — dodge **Auto-Ri
   - **Chumbak Magnet** (pulls all `₹` coins)
   - **Super Boots** (high jumps onto buses & trucks)
   - **Chetak Hover-Board** (crash shield with shockwave save!)
-- **Indian Meme Audio Engine** (Web Audio API + Hinglish voice lines):
-  - Musical multi-tone Indian truck horn (`F` key or **HORN** button)
-  - Energetic Dhol Keherwa rhythm groove
-  - Rickshaw bell *tring-tring* lane switch
-  - Raga Bhupali power-up arpeggio
-  - Police whistle & dramatic **Dhoom-Ta-Na-Na** crash sting
-  - Toggleable Hinglish meme voice lines (*"Chalo bhai!"*, *"Bach gaya guru!"*, *"Paisa hi paisa hoga!"*, *"Khatam! Tata! Bye-bye!"*, *"Moye moye!"*, *"Sharma ji ke bete se aage!"*)
+- **Original Indian Meme Audio Pack** (`public/sounds/*.mp3`, preloaded single-channel playback + separate voice toggle):
+  - **Horn (`F` / HORN button):** Real Indian Bus/Truck horn (`horn.mp3`) & *"Jaldi waha se hato!"* (`jaldi_hato.mp3`)
+  - **Run Start:** *"Chalo!"* (`chalo.mp3`)
+  - **Stumble / Close Call:** *"Abe saale!"*, *"Aayein?!"*, *"Jaldi waha se hato!"*, *"Ruko jara sabar karo!"*
+  - **Chetak Board / Save:** *"Abhi maza ayega na bhidu!"*, *"Kya baat hai sir!"*, *"Waah kya scene hai!"*
+  - **Chumbak Magnet:** *"Paisa hi paisa hoga!"* (`paisa.mp3`)
+  - **Diwali Rocket Jetpack:** *"Systumm faad denge!"* (`system.mp3`)
+  - **Game Over / Crash:** *"Khatam! Tata! Bye-bye!"*, *"Moye moye!"*, *"Dhoom tana na!"*
+  - **Micro-SFX & Groove:** Zero-latency Web Audio `₹` coin bell, rickshaw *tring-tring* lane switch, jump/roll, and gentle Dhol Keherwa groove
 - **Day & Diwali Night Bazaar Mode**: Toggle anytime from the top bar.
 
 ## Controls
