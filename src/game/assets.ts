@@ -922,19 +922,22 @@ export function createRoadChunk(textures: IndianRoadTextures, chunkIndex: number
     path.receiveShadow = true;
     group.add(path);
 
-    // Colorful Indian street shop storefront!
+    // Colorful Indian street shop storefront! (Sign only on road-facing face)
+    const wallSide = mat("#e8d5b7", 0.85);
     const shopTex = textures.shopFronts[(chunkIndex + (side > 0 ? 1 : 0)) % textures.shopFronts.length];
+    const shopFace = new THREE.MeshStandardMaterial({ map: shopTex, roughness: 0.8 });
     const shop = new THREE.Mesh(
       new THREE.BoxGeometry(1.8, 4.8, CHUNK_LENGTH * 0.46),
-      new THREE.MeshStandardMaterial({ map: shopTex, roughness: 0.8 }),
+      side < 0 ? [shopFace, wallSide, wallSide, wallSide, wallSide, wallSide] : [wallSide, shopFace, wallSide, wallSide, wallSide, wallSide],
     );
     shop.position.set(side * (roadWidth / 2 + 5.3), 2.4, -7);
     group.add(shop);
 
     const shop2Tex = textures.shopFronts[(chunkIndex + (side > 0 ? 2 : 3)) % textures.shopFronts.length];
+    const shop2Face = new THREE.MeshStandardMaterial({ map: shop2Tex, roughness: 0.8 });
     const shop2 = new THREE.Mesh(
       new THREE.BoxGeometry(1.8, 4.8, CHUNK_LENGTH * 0.46),
-      new THREE.MeshStandardMaterial({ map: shop2Tex, roughness: 0.8 }),
+      side < 0 ? [shop2Face, wallSide, wallSide, wallSide, wallSide, wallSide] : [wallSide, shop2Face, wallSide, wallSide, wallSide, wallSide],
     );
     shop2.position.set(side * (roadWidth / 2 + 5.3), 2.4, 10.5);
     group.add(shop2);
@@ -952,33 +955,33 @@ export function createRoadChunk(textures: IndianRoadTextures, chunkIndex: number
     group.add(bulb);
   }
 
-  // Overhead festive Indian bunting/toran flags strung across the road!
+  // Overhead festive Indian bunting/toran flags elevated cleanly above chase camera
   const wireZ = -CHUNK_LENGTH * 0.25;
-  const wire = new THREE.Mesh(new THREE.BoxGeometry(roadWidth + 1.8, 0.08, 0.08), mat("#1f2937"));
-  wire.position.set(0, 6.3, wireZ);
+  const wire = new THREE.Mesh(new THREE.BoxGeometry(roadWidth + 1.8, 0.06, 0.06), mat("#1f2937"));
+  wire.position.set(0, 7.65, wireZ);
   group.add(wire);
 
   const flagColors = ["#ff9933", "#ffd60a", "#22c55e", "#e6396b", "#00b4d8"];
   for (let i = -5; i <= 5; i++) {
     const flag = new THREE.Mesh(
-      new THREE.ConeGeometry(0.32, 0.55, 3),
+      new THREE.ConeGeometry(0.22, 0.38, 3),
       mat(flagColors[Math.abs(i + chunkIndex) % flagColors.length], 0.55),
     );
     flag.rotation.z = Math.PI;
-    flag.position.set(i * 1.05, 5.95 - Math.cos(i * 0.25) * 0.28, wireZ);
+    flag.position.set(i * 1.05, 7.42 - Math.cos(i * 0.25) * 0.16, wireZ);
     group.add(flag);
   }
 
-  // Funny Indian roadside billboards
+  // Funny Indian roadside billboards (positioned cleanly in front of buildings)
   if (chunkIndex % 2 === 0) {
     const side = chunkIndex % 4 === 0 ? -1 : 1;
     const tex = textures.billboards[(chunkIndex / 2) % textures.billboards.length];
     const board = new THREE.Mesh(
-      new THREE.BoxGeometry(5.6, 2.75, 0.26),
+      new THREE.BoxGeometry(5.2, 2.55, 0.24),
       new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }),
     );
-    board.position.set(side * (roadWidth / 2 + 4.9), 6.8, 4);
-    board.rotation.y = -side * Math.PI * 0.36;
+    board.position.set(side * (roadWidth / 2 + 3.4), 6.9, 4);
+    board.rotation.y = -side * Math.PI * 0.32;
     group.add(board);
   }
 
